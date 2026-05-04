@@ -2044,6 +2044,14 @@ def _extract_calories_records(data: Any, cal_date: str = None) -> list[dict]:
     ):
         return [{**data, "calendarDate": record_date}]
 
+    # /nutrition-service/food/logs/{date} returns a top-level
+    # `dailyNutritionContent` summary with the day's totals.
+    daily = data.get("dailyNutritionContent")
+    if isinstance(daily, dict) and record_date:
+        cal = daily.get("calories")
+        if isinstance(cal, (int, float)) and not isinstance(cal, bool):
+            return [{**data, "calendarDate": record_date, "consumedKilocalories": float(cal)}]
+
     for key in ("mealSummaries", "meals", "dailyMeals", "items"):
         meals = data.get(key)
         if isinstance(meals, list):
@@ -2227,7 +2235,7 @@ def save_to_db(conn: sqlite3.Connection, endpoint_name: str, data, cal_date: str
                 upsert_blood_pressure(conn, rec)
                 count += 1
 
-        elif name in ("calories", "nutrition_meals"):
+        elif name in ("calories", "nutrition_meals", "nutrition_food_log"):
             for rec in _extract_calories_records(data, cal_date):
                 upsert_calories(conn, rec)
                 count += 1
